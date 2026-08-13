@@ -1,0 +1,12 @@
+.env
+data.json
+data.json.*
+*.bak
+.git/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+tests/
+README.md
+.gitignore

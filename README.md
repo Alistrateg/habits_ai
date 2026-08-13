@@ -22,16 +22,29 @@ yoki tashqi xizmat kerak emas.
 
 ## O'rnatish
 
+**Linux / macOS:**
+
 ```bash
 git clone https://github.com/Alistrateg/habits_ai
 cd habits_ai
-
 python3 -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
+source .venv/bin/activate
 pip install -r requirements.txt
-
-cp .env.example .env               # keyin .env ni to'ldiring
+cp .env.example .env
 ```
+
+**Windows (PowerShell):**
+
+```powershell
+git clone https://github.com/Alistrateg/habits_ai
+cd habits_ai
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+copy .env.example .env
+```
+
+Keyin `.env` faylini bloknotda ochib to'ldiring.
 
 ### `.env` ni to'ldirish
 
@@ -52,8 +65,40 @@ Qolgan sozlamalar ixtiyoriy — standart qiymatlar `.env.example` da.
 python -m bot.main
 ```
 
-Telegram'da botga `/start` yozing. U ismini va ohangini so'raydi — bir marta
+Terminalda quyidagicha chiqishi kerak:
+
+```
+Bot ishga tushdi: @sizning_botingiz (id=...)
+Model: claude-sonnet-5, effort: low
+Eslatmalar rejalashtiruvchisi ishga tushdi
+```
+
+Endi Telegram'da botga `/start` yozing. U ismini va ohangini so'raydi — bir marta
 javob bersangiz, keyin doim shunday gapiradi.
+
+> ⚠️ **Terminalni yopmang.** Bot — doim ishlab turishi kerak bo'lgan dastur.
+> Terminal yopilsa yoki kompyuter o'chsa, bot to'xtaydi va eslatmalar kelmaydi.
+> To'xtatish uchun `Ctrl+C`.
+
+### Muammolarni bartaraf qilish
+
+| Belgi | Sabab |
+|---|---|
+| `/start` ga javob yo'q | Bot ishlamayapti — `python -m bot.main` ishga tushiring |
+| "texnik nosozlik" javobi | Anthropic hisobida kredit yo'q, yoki API kalit noto'g'ri |
+| Bot boshqa odamga javob beradi | `ALLOWED_USER_IDS` to'ldirilmagan |
+| Eslatmalar kelmaydi | Bot to'xtagan, yoki `/jim` bosilgan, yoki vaqt mintaqasi noto'g'ri |
+| `TELEGRAM_BOT_TOKEN ... to'ldirilmagan` | `.env` fayli yo'q yoki bo'sh |
+
+### Docker bilan (ixtiyoriy)
+
+```bash
+docker compose up -d          # ishga tushirish
+docker compose logs -f        # loglarni ko'rish
+docker compose down           # to'xtatish
+```
+
+Ma'lumotlar `bot-data` volume'ida saqlanadi — konteyner o'chsa ham yo'qolmaydi.
 
 ### Doimiy ishlatish (Linux, systemd)
 
@@ -118,14 +163,18 @@ tegishi shart emas. Fayl to'g'ridan-to'g'ri tizim promptiga aylanadi.
 
 ## Texnik qarorlar
 
-- **Model:** `claude-opus-5`, `thinking: adaptive` + `effort: low`. Opus 5'da
-  fikrlashni butunlay o'chirish tavsiya etilmaydi (tool chaqiruvi oddiy matn
+- **Model:** standart `claude-sonnet-5`, `thinking: adaptive` + `effort: low`.
+  Fikrlashni butunlay o'chirish tavsiya etilmaydi (tool chaqiruvi oddiy matn
   bo'lib chiqib ketishi mumkin) — shuning uchun past effort tanlandi.
+  `.env` da `CLAUDE_MODEL` orqali almashtiriladi.
 - **Prompt caching:** tizim prompti (~8 KB) `cache_control` bilan keshlanadi.
   Toollar promptning eng boshida render bo'lgani uchun ular `contextvars`
   yordamida statik — har so'rovda bir xil, ya'ni kesh buzilmaydi.
-- **Joriy holat** har navbatda `role: "system"` xabari sifatida yuboriladi
-  (Opus 5 buni qo'llab-quvvatlaydi). Bu keshlangan prefiksni buzmaydi.
+- **Joriy holat** har navbatda modelga yuboriladi, lekin **usuli modelga bog'liq**:
+  Opus 5 / 4.8 / Fable 5 da `role: "system"` xabari sifatida (keshni buzmaydi),
+  qolganlarida — jumladan Sonnet 5 da, u bunday xabarlarni qabul qilmaydi va
+  400 qaytaradi — user xabari ichidagi `<system-reminder>` blokida.
+  Model ro'yxatda bo'lmasa ham, birinchi 400 dan keyin avtomatik o'tadi.
 - **Suhbat tarixi** faqat matn sifatida saqlanadi — `tool_use` bloklari
   saqlanmaydi, shuning uchun tarixni qirqishda "yetim" bloklar hosil bo'lmaydi.
 - **Eslatmalar** cron o'rniga daqiqalik tsikl bilan: har bir foydalanuvchining

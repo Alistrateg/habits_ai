@@ -22,6 +22,33 @@ _client = anthropic.AsyncAnthropic(
 # Fallback beta akkauntda yoqilmagan bo'lsa, birinchi xatodan keyin o'chiriladi.
 _fallbacks_enabled = config.enable_fallbacks
 
+# Suhbat o'rtasida `role: "system"` xabari faqat bir nechta modelda ishlaydi.
+# Qolganlarida (masalan claude-sonnet-5) API 400 qaytaradi, shuning uchun
+# joriy holatni user xabari ichiga <system-reminder> blokida joylaymiz.
+SYSTEM_MESSAGE_MODELS = frozenset(
+    {"claude-opus-5", "claude-opus-4-8", "claude-fable-5", "claude-mythos-5"}
+)
+_system_messages_ok = config.model in SYSTEM_MESSAGE_MODELS
+
+
+def _build_messages(
+    history: list[dict[str, Any]], user_text: str, note: str
+) -> list[dict[str, Any]]:
+    """Tarix + yangi xabar + joriy holat."""
+    if _system_messages_ok:
+        return [
+            *history,
+            {"role": "user", "content": user_text},
+            {"role": "system", "content": note},
+        ]
+    return [
+        *history,
+        {
+            "role": "user",
+            "content": f"{user_text}\n\n<system-reminder>\n{note}\n</system-reminder>",
+        },
+    ]
+
 GENERIC_ERROR = (
     "Hozir javob bera olmadim — texnik nosozlik. Bir ozdan keyin qayta yozing. 🙏"
 )
@@ -41,7 +68,15 @@ def _extract_text(message: Any) -> str:
     return "\n\n".join(parts).strip()
 
 
-async def _run(user: dict[str, Any], messages: list[dict[str, Any]]) -> Any:
+async def _drain(params: dict[str, Any]) -> Any:
+    runner = _client.beta.messages.tool_runner(**params)
+    final = None
+    async for message in runner:
+        final = message
+    return final
+
+
+async def _run(messages: list[dict[str, Any]]) -> Any:
     """Tool runner'ni oxirigacha aylantirib, yakuniy xabarni qaytaradi."""
     global _fallbacks_enabled
 
@@ -60,11 +95,7 @@ async def _run(user: dict[str, Any], messages: list[dict[str, Any]]) -> Any:
         params["fallbacks"] = "default"
 
     try:
-        runner = _client.beta.messages.tool_runner(**params)
-        final = None
-        async for message in runner:
-            final = message
-        return final
+        return await _drain(params)
     except anthropic.BadRequestError as exc:
         text = str(exc).lower()
         if _fallbacks_enabled and ("fallback" in text or "beta" in text):
@@ -72,11 +103,7 @@ async def _run(user: dict[str, Any], messages: list[dict[str, Any]]) -> Any:
             _fallbacks_enabled = False
             params.pop("betas", None)
             params.pop("fallbacks", None)
-            runner = _client.beta.messages.tool_runner(**params)
-            final = None
-            async for message in runner:
-                final = message
-            return final
+            return await _drain(params)
         raise
 
 
@@ -93,18 +120,31 @@ async def respond(
     `system_note` — eslatma triggeri kabi ichki ko'rsatma. U `role: system`
     xabari sifatida yuboriladi va cache prefiksini buzmaydi.
     """
-    history = list(user.get("history") or [])
-    messages: list[dict[str, Any]] = [*history, {"role": "user", "content": user_text}]
+    global _system_messages_ok
 
-    # Joriy holat va (bo'lsa) trigger — oxirgi user xabaridan keyin, system rolida.
+    history = list(user.get("history") or [])
     note = state_snapshot(user)
     if system_note:
         note += "\n\nICHKI KO'RSATMA:\n" + system_note
-    messages.append({"role": "system", "content": note})
 
     token = CURRENT_USER_ID.set(user_id)
     try:
-        final = await _run(user, messages)
+        try:
+            final = await _run(_build_messages(history, user_text, note))
+        except anthropic.BadRequestError as exc:
+            if _system_messages_ok and "system" in str(exc).lower():
+                # Model suhbat o'rtasidagi system xabarini qabul qilmadi —
+                # <system-reminder> ko'rinishiga o'tamiz va shu holda qolamiz.
+                log.warning(
+                    "Model '%s' mid-conversation system xabarini qo'llamaydi, "
+                    "<system-reminder> rejimiga o'tildi: %s",
+                    config.model,
+                    exc,
+                )
+                _system_messages_ok = False
+                final = await _run(_build_messages(history, user_text, note))
+            else:
+                raise
     except anthropic.APIStatusError as exc:
         log.error("Anthropic API xatosi (%s): %s", getattr(exc, "status_code", "?"), exc)
         return GENERIC_ERROR

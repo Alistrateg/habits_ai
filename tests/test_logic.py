@@ -121,6 +121,28 @@ async def run() -> None:
     assert "JORIY HOLAT" in snap and "vazifalar" in snap
     assert "Vazifalar" in prompt.local_status_text(reloaded)
 
+    # --- model bo'yicha xabar tuzilishi ---
+    # Suhbat o'rtasidagi role:"system" xabari faqat ba'zi modellarda ishlaydi.
+    # Sonnet 5'da u 400 beradi, shuning uchun <system-reminder> ga o'tish shart.
+    from bot import brain
+
+    saved = brain._system_messages_ok
+    try:
+        brain._system_messages_ok = True
+        msgs = brain._build_messages([], "salom", "HOLAT")
+        assert [m["role"] for m in msgs] == ["user", "system"], msgs
+
+        brain._system_messages_ok = False
+        msgs = brain._build_messages([], "salom", "HOLAT")
+        assert [m["role"] for m in msgs] == ["user"], msgs
+        assert "<system-reminder>" in msgs[-1]["content"]
+        assert msgs[-1]["content"].startswith("salom")
+    finally:
+        brain._system_messages_ok = saved
+
+    assert "claude-sonnet-5" not in brain.SYSTEM_MESSAGE_MODELS
+    assert "claude-opus-5" in brain.SYSTEM_MESSAGE_MODELS
+
     # --- xabarni bo'lish ---
     for size in (10, 4000, 4001, 9000):
         parts = _split("a" * size)

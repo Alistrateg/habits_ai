@@ -55,7 +55,7 @@ class Config:
     default_tz: str = field(default_factory=lambda: os.getenv("DEFAULT_TZ", "Asia/Tashkent"))
     allowed_user_ids: set[int] = field(default_factory=lambda: _ids("ALLOWED_USER_IDS"))
 
-    model: str = field(default_factory=lambda: os.getenv("CLAUDE_MODEL", "claude-opus-5"))
+    model: str = field(default_factory=lambda: os.getenv("CLAUDE_MODEL", "claude-sonnet-5"))
     effort: str = field(default_factory=lambda: os.getenv("CLAUDE_EFFORT", "low"))
     max_tokens: int = field(default_factory=lambda: _int("CLAUDE_MAX_TOKENS", 4096))
     enable_fallbacks: bool = field(default_factory=lambda: _bool("ENABLE_FALLBACKS", True))
