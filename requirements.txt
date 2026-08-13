@@ -1,0 +1,4 @@
+aiogram>=3.15,<4
+anthropic>=0.116
+python-dotenv>=1.0
+tzdata>=2024.1

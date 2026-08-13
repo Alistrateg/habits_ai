@@ -1,0 +1,11 @@
+.env
+data.json
+data.json.tmp
+*.bak
+
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.mypy_cache/
+.pytest_cache/
