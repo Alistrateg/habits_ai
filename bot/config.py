@@ -8,7 +8,10 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-load_dotenv()
+# override=True: CLAUDE_MODEL/CLAUDE_EFFORT kabi umumiy nomlar tashqi muhitda
+# (masalan Claude Code ichida) band bo'lishi mumkin — .env doim ustun turadi.
+# Konteynerda .env yo'q (.dockerignore), shuning uchun Docker'ga ta'sir qilmaydi.
+load_dotenv(override=True)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SKILL_PATH = REPO_ROOT / ".claude" / "skills" / "manga-asistent" / "SKILL.md"
